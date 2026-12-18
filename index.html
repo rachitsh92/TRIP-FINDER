@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where can I fly from Bengaluru? Budget &amp; month trip finder</title>
+<meta name="claude:search" content="A trip-finder web page for international travel from Bengaluru. Pick a return-flight budget band and a travel month, and it lists matching destinations as cards with fares, flight times, visa rules and top places. Warm cream and teal design with budget pills and a month grid. Also known as a travel destination picker or holiday planner.">
+<meta name="description" content="Pick your return-flight budget and travel month. See international destinations from Bengaluru (BLR) that fit.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Departing Kempegowda International Airport · BLR</p>
+    <h1>Where can your budget<br>take you from Bengaluru?</h1>
+    <p class="lede">Choose a return-flight budget and the month you want to travel. We'll show where to go, what the flight is like, and what paperwork you need.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="picker" aria-label="Trip filters">
+    <div class="step">
+      <h2><span class="num">1</span> Return flight budget <small>(per person)</small></h2>
+      <div id="budgets" class="pills" role="radiogroup" aria-label="Budget"></div>
+    </div>
+    <div class="step">
+      <h2><span class="num">2</span> Month of travel</h2>
+      <div id="months" class="months" role="radiogroup" aria-label="Month"></div>
+    </div>
+    <div class="step options">
+      <label class="check"><input type="checkbox" id="noSticker"> Hide countries that need an embassy / VFS sticker visa</label>
+      <label class="check"><input type="checkbox" id="nonstopOnly"> Nonstop flights only</label>
+    </div>
+  </section>
+
+  <section id="summary" class="summary" aria-live="polite"></section>
+  <section id="results"></section>
+
+  <section class="notes">
+    <h3>Before you book</h3>
+    <ul id="notes"></ul>
+    <p class="fine">Fares are indicative return prices from BLR taken from the <em>International Travel Guide from Bengaluru (BLR)</em> reference. Real prices move with date, airline and how early you book. Always re-check visa and entry rules before flying.</p>
+  </section>
+</main>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
