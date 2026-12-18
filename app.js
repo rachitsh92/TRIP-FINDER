@@ -1,7 +1,18 @@
 (function () {
-  const state = { budget: "20-30", month: new Date().getMonth() + 1, noSticker: false, nonstopOnly: false, sort: "fare-asc", group: true, regions: new Set() };
+  const state = { budget: "20-30", month: new Date().getMonth() + 1, noSticker: false, nonstopOnly: false, sort: "fare-asc", group: true, regions: new Set(), open: new Set() };
 
   const $ = (id) => document.getElementById(id);
+
+  // Hero stats from the data
+  (function () {
+    const fmt = (v) => (v >= 100000 ? (v / 100000).toFixed(1).replace(".0", "") + "L" : (v / 1000).toString().replace(/\.0$/, "") + "k");
+    const mins = DESTINATIONS.map((d) => d.min), maxs = DESTINATIONS.map((d) => d.max);
+    $("stats").innerHTML = [
+      `<b>${DESTINATIONS.length}</b> destinations`,
+      `<b>${REGIONS.length}</b> regions`,
+      `Return fares <b>₹${fmt(Math.min(...mins))} – ₹${fmt(Math.max(...maxs))}</b>`,
+    ].map((s) => `<li>${s}</li>`).join("");
+  })();
 
   // Day / night mode. The saved choice wins; otherwise the page follows the system setting.
   const root = document.documentElement;
@@ -50,33 +61,70 @@
   }
   function isNonstop(d) { return /nonstop/i.test(d.stops); }
 
+  // Visual helpers for the cards
+  const SCALE_MIN = 10000, SCALE_MAX = 125000;
+  const pct = (v) => Math.max(0, Math.min(100, ((v - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)) * 100));
+  function priceBar(d, b) {
+    const l = pct(d.min), w = Math.max(3, pct(d.max) - l);
+    const bl = pct(b.lo), bw = pct(Math.min(b.hi, SCALE_MAX)) - bl;
+    return `<span class="pbar" aria-hidden="true"><i class="pband" style="left:${bl}%;width:${bw}%"></i><i class="pfare" style="left:${l}%;width:${w}%"></i></span>`;
+  }
+  function monthStrip(d) {
+    return `<span class="mstrip" role="img" aria-label="Best months: ${d.best.map((m) => MONTHS[m - 1]).join(", ")}">${"JFMAMJJASOND"
+      .split("")
+      .map((ch, i) => `<i class="${d.best.includes(i + 1) ? "on" : ""} ${i + 1 === state.month ? "cur" : ""}" title="${MONTHS[i]}">${ch}</i>`)
+      .join("")}</span>`;
+  }
+  function timeShort(d) {
+    const m = d.time.match(/(\d+)(?:\s*[–-]\s*(\d+))?\s*hr(?:\s*(\d+)\s*min)?/);
+    if (!m) return "";
+    return m[2] ? `${m[1]}–${m[2]}h` : `${m[1]}h${m[3] ? " " + m[3] + "m" : ""}`;
+  }
+
   function card(d, b, inSeason) {
     const cheapInBand = d.min >= b.lo && d.min <= b.hi;
     const visaTag = { free: ["good", "Visa-free / on arrival"], evisa: ["", "Online e-visa"], sticker: ["warn", "Visa in advance"] }[d.visa];
     const fareTag = d.min > b.hi
-      ? '<span class="tag terra">Above your budget</span>'
+      ? '<span class="tag terra" title="Even the lowest fare is above your budget">Above budget</span>'
       : cheapInBand
-      ? '<span class="tag good">Fares start in your budget</span>'
+      ? '<span class="tag good" title="Fares start inside your budget band">In budget</span>'
       : d.max < b.lo
-      ? '<span class="tag good">Often below your budget</span>'
-      : '<span class="tag warn">Only upper-end fares fit</span>';
+      ? '<span class="tag good" title="Fares are often below your budget band">Under budget</span>'
+      : '<span class="tag warn" title="Only the upper end of the fare range fits your budget">Upper fares fit</span>';
+    const stopShort = /^nonstop\s*\//i.test(d.stops) ? "Nonstop or 1-stop" : isNonstop(d) ? "Nonstop" : "1-stop";
+    const open = state.open.has(d.name);
+    const id = "cd-" + d.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     return `
-    <article class="card ${inSeason ? "" : "dim"}">
-      <h4><span class="flag">${d.flag}</span>${esc(d.name)}</h4>
-      <div class="fare">${inr(d.min)} – ${inr(d.max)} <small>return from BLR</small></div>
+    <article class="card ${inSeason ? "" : "dim"} ${open ? "open" : ""}" data-name="${esc(d.name)}">
+      <button type="button" class="card-head" aria-expanded="${open}" aria-controls="${id}">
+        <span class="flag">${d.flag}</span>
+        <span class="head-main">
+          <span class="cname">${esc(d.name)}</span>
+          <span class="fare">${inr(d.min)} – ${inr(d.max)}</span>
+          ${priceBar(d, b)}
+        </span>
+        <span class="more" aria-hidden="true">
+          <span class="more-label"><span class="l-closed">Details</span><span class="l-open">Hide</span></span>
+          <span class="chevbox"><svg viewBox="0 0 20 20" width="14" height="14"><path d="m5 8 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </span>
+      </button>
       <div class="tags">
         ${fareTag}
-        <span class="tag ${isNonstop(d) ? "good" : ""}">${esc(d.stops)}</span>
-        <span class="tag ${visaTag[0]}">${visaTag[1]}</span>
         ${inSeason ? '<span class="tag good">In season</span>' : '<span class="tag terra">Off-peak month</span>'}
+        <span class="tag ${isNonstop(d) ? "good" : ""}">${stopShort}${timeShort(d) ? " · " + timeShort(d) : ""}</span>
       </div>
-      <dl>
-        <dt>Flight time</dt><dd>${esc(d.time)}</dd>
-        <dt>Entry</dt><dd>${esc(d.entry)}</dd>
-        <dt>Best season</dt><dd>${esc(d.seasonText)}</dd>
-      </dl>
-      ${d.note ? `<div class="note">${esc(d.note)}</div>` : ""}
-      <div class="places"><b>Top places:</b> ${d.places.map(esc).join(" · ")}</div>
+      <div class="details" id="${id}">
+        <div class="details-inner"><div class="details-body">
+          <dl>
+            <dt>Flight time</dt><dd>${esc(d.time)}</dd>
+            <dt>Flights</dt><dd>${esc(d.stops)}</dd>
+            <dt>Entry</dt><dd><span class="tag ${visaTag[0]}">${visaTag[1]}</span> ${esc(d.entry)}</dd>
+            <dt>Best months</dt><dd>${monthStrip(d)}<span class="sdesc">${esc(d.seasonText)}</span><span class="legend">Highlighted = best months · ringed = your month</span></dd>
+          </dl>
+          ${d.note ? `<div class="note">${esc(d.note)}</div>` : ""}
+          <div class="places"><b>Top places:</b> ${d.places.map(esc).join(" · ")}</div>
+        </div></div>
+      </div>
     </article>`;
   }
 
@@ -94,7 +142,46 @@
     }
   }
 
-  function setCount(n) { $("count").innerHTML = `${n} destination${n === 1 ? "" : "s"}`; }
+  function setCount(n) {
+    $("count").innerHTML = `${n} destination${n === 1 ? "" : "s"}`;
+    syncSummaryBar();
+  }
+
+  // Phones: after choosing, the filter panel folds into a one-line summary so results get the screen.
+  function syncSummaryBar() {
+    const q = $("q").value.trim();
+    const parts = [BUDGETS.find((x) => x.id === state.budget).short, MONTHS[state.month - 1], $("regionVal").textContent];
+    if (q) parts.push(`“${q}”`);
+    $("sbText").textContent = parts.join(" · ");
+  }
+  function setFiltersCollapsed(collapsed, scroll) {
+    $("picker").classList.toggle("collapsed", collapsed);
+    document.body.classList.toggle("filters-collapsed", collapsed);
+    $("summaryBar").setAttribute("aria-expanded", String(!collapsed));
+    measureStick();
+    if (!scroll) return;
+    if (collapsed) $("summary").scrollIntoView({ behavior: "smooth", block: "start" });
+    else $("picker").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  // The results bar sticks just under the (sticky) summary bar, so measure how tall that is.
+  function measureStick() {
+    requestAnimationFrame(() => document.body.style.setProperty("--stick", $("picker").offsetHeight + "px"));
+  }
+  window.addEventListener("resize", measureStick);
+  $("summaryBar").addEventListener("click", () => setFiltersCollapsed(false, true));
+
+  // Expand / collapse cards (state is kept by destination name, so it survives sorting and filtering).
+  function setCard(c, open) {
+    c.classList.toggle("open", open);
+    c.querySelector(".card-head").setAttribute("aria-expanded", String(open));
+    open ? state.open.add(c.dataset.name) : state.open.delete(c.dataset.name);
+  }
+  function syncToggleAll() {
+    const cards = [...document.querySelectorAll("#results .card")];
+    const btn = $("toggleAll");
+    btn.hidden = cards.length === 0;
+    btn.textContent = cards.length && cards.every((c) => c.classList.contains("open")) ? "Collapse all" : "Expand all";
+  }
 
   const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
@@ -131,6 +218,25 @@
     $("results").innerHTML = hits.length
       ? gridFor(hits, b, (d) => d.best.includes(state.month))
       : `<div class="empty">Nothing matches “${esc(q)}”. This guide covers 49 destinations from Bengaluru. Try a country, a city or a landmark.</div>`;
+    syncToggleAll();
+  }
+
+  // Nothing in season: offer one-tap ways forward (months that work, a nearby budget band).
+  function emptyState(b) {
+    const base = DESTINATIONS.filter((d) => (!state.noSticker || d.visa !== "sticker") && (!state.nonstopOnly || isNonstop(d)) && (!state.regions.size || state.regions.has(d.region)));
+    const count = (band, m) => base.filter((d) => fitsBudget(d, band) && d.best.includes(m)).length;
+    const months = MONTHS.map((n, i) => [i + 1, count(b, i + 1)]).filter((x) => x[1] > 0).slice(0, 8);
+    const bands = BUDGETS.filter((x) => x.id !== b.id).map((x) => [x, count(x, state.month)]).filter((x) => x[1] > 0)
+      .sort((p, q) => Math.abs(BUDGETS.indexOf(p[0]) - BUDGETS.indexOf(b)) - Math.abs(BUDGETS.indexOf(q[0]) - BUDGETS.indexOf(b))).slice(0, 2);
+    const mFull = MONTHS_FULL[state.month - 1];
+    return `<div class="empty">
+      <div class="empty-ico">🧭</div>
+      <h4>Nothing in season for ${mFull} at this budget</h4>
+      <p>${state.noSticker || state.nonstopOnly || state.regions.size ? "Your filters are narrowing this down. " : ""}Here are quick ways to find something:</p>
+      ${state.noSticker || state.nonstopOnly || state.regions.size ? `<div class="empty-row"><button type="button" class="opt" data-action="reset">Remove my filters</button></div>` : ""}
+      ${bands.length ? `<div class="empty-row"><span class="lbl">Try another budget for ${mFull}</span>${bands.map(([x, n]) => `<button type="button" class="opt" data-budget="${x.id}">${x.label} · ${n}</button>`).join("")}</div>` : ""}
+      ${months.length ? `<div class="empty-row"><span class="lbl">Or travel in a different month at ${b.short}</span>${months.map(([m, n]) => `<button type="button" class="opt" data-month="${m}">${MONTHS_FULL[m - 1]} · ${n}</button>`).join("")}</div>` : ""}
+    </div>`;
   }
 
   function renderResults() {
@@ -159,7 +265,7 @@
         <p class="group-sub">In budget and in their best season. Use "Sort by" above to reorder.</p>
         ${gridFor(good, b, () => true)}`;
     } else {
-      html += `<div class="empty">No in-season destinations match this budget and month${state.noSticker || state.nonstopOnly ? " with your filters" : ""}. Try a different month or a higher budget band.</div>`;
+      html += emptyState(b);
     }
     if (off.length) {
       html += `<h3 class="group-title">Possible, but not at their best</h3>
@@ -167,6 +273,7 @@
         ${gridFor(off, b, () => false)}`;
     }
     $("results").innerHTML = html;
+    syncToggleAll();
   }
 
   function syncUrl() {
@@ -189,6 +296,24 @@
     if (t.dataset.month) state.month = parseInt(t.dataset.month, 10);
     update();
   });
+  $("results").addEventListener("click", (e) => {
+    if (e.target.closest("[data-action=reset]")) {
+      state.regions.clear(); state.noSticker = false; state.nonstopOnly = false;
+      $("noSticker").checked = false; $("nonstopOnly").checked = false;
+      return renderResults();
+    }
+    const c = e.target.closest(".card");
+    if (!c || e.target.closest(".details")) return; // clicking inside the details (to select text) doesn't collapse
+    setCard(c, !c.classList.contains("open"));
+    syncToggleAll();
+  });
+  $("toggleAll").addEventListener("click", () => {
+    const cards = [...document.querySelectorAll("#results .card")];
+    const openAll = !cards.every((c) => c.classList.contains("open"));
+    cards.forEach((c) => setCard(c, openAll));
+    syncToggleAll();
+  });
+
   // Layout toggle (segmented control)
   document.querySelectorAll(".seg button").forEach((btn) =>
     btn.addEventListener("click", () => {
@@ -235,10 +360,42 @@
   $("noSticker").addEventListener("change", (e) => { state.noSticker = e.target.checked; renderResults(); });
   $("nonstopOnly").addEventListener("change", (e) => { state.nonstopOnly = e.target.checked; renderResults(); });
 
+  // ---- Phones: guided flow that folds the filters away on its own ----
+  // Budget -> month popover opens by itself -> pick -> panel folds up and results scroll into view.
+  const isMobile = () => window.matchMedia("(max-width: 820px)").matches;
+  const touched = new Set();
+  let regionDirty = false;
+  let guided = null; // popover that was opened automatically by the guided flow
+  let settle = null;
+  function autoCollapse(delay) {
+    clearTimeout(settle);
+    if (!isMobile()) return;
+    settle = setTimeout(() => {
+      if (document.activeElement === $("q")) return; // still typing
+      closePops();
+      setFiltersCollapsed(true, true);
+    }, delay);
+  }
+  function openPop(id) {
+    const pop = $(id);
+    closePops(pop);
+    pop.hidden = false;
+    pop.parentElement.querySelector(".fbtn").setAttribute("aria-expanded", "true");
+  }
+  function afterPick(which) {
+    if (!isMobile()) return;
+    touched.add(which);
+    const other = which === "budget" ? "month" : "budget";
+    if (touched.has(other)) autoCollapse(450);
+    else setTimeout(() => { const id = other === "month" ? "pMonth" : "pBudget"; openPop(id); guided = id; }, 250);
+  }
+
   // Popovers for Budget / Month / Region: one open at a time; Esc or outside click closes.
   function closePops(except) {
     document.querySelectorAll(".pop").forEach((p) => {
       if (p === except) return;
+      if (p.id === "pRegion" && !p.hidden && regionDirty) { regionDirty = false; autoCollapse(250); }
+      if (p.id === guided && !p.hidden) { guided = null; autoCollapse(250); } // closed without picking: take the default
       p.hidden = true;
       p.parentElement.querySelector(".fbtn").setAttribute("aria-expanded", "false");
     });
@@ -259,9 +416,17 @@
     if (openPop) { const b = openPop.parentElement.querySelector(".fbtn"); closePops(); b.focus(); }
   });
   // Budget and month are single choice, so close their popover after a pick (region stays open).
-  $("budgets").addEventListener("click", () => closePops());
-  $("months").addEventListener("click", () => closePops());
+  $("budgets").addEventListener("click", (e) => { if (e.target.closest("button")) { closePops(); afterPick("budget"); } });
+  $("months").addEventListener("click", (e) => { if (e.target.closest("button")) { closePops(); afterPick("month"); } });
+  // Region (multi-select): fold up once the region popover is closed after a change. Switches and search fold up when you pause.
+  $("regions").addEventListener("click", (e) => { if (e.target.closest("button")) regionDirty = true; });
+  $("clearRegions").addEventListener("click", () => { regionDirty = true; });
+  ["noSticker", "nonstopOnly"].forEach((id) => $(id).addEventListener("change", () => autoCollapse(1300)));
+  $("q").addEventListener("change", () => { if ($("q").value.trim()) autoCollapse(200); });
+  $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") { $("q").blur(); autoCollapse(150); } });
   $("clearRegions").addEventListener("click", () => { state.regions.clear(); renderResults(); });
 
   update();
+  // A shared link already carries the choices, so on phones go straight to the results.
+  if (isMobile() && (params.has("budget") || params.has("month"))) { setFiltersCollapsed(true, false); touched.add("budget"); touched.add("month"); }
 })();
