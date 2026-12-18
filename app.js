@@ -126,6 +126,7 @@
         ${fareTag}
         ${!state.month ? `<span class="tag good">Best: ${monthRange(d.best)}</span>` : inSeason ? '<span class="tag good">In season</span>' : '<span class="tag terra">Off-peak month</span>'}
         <span class="tag ${isNonstop(d) ? "good" : ""}">${stopShort}${timeShort(d) ? " · " + timeShort(d) : ""}</span>
+        ${state.map ? "" : `<button type="button" class="tag maplink" data-showmap="${esc(d.name)}" aria-label="Show ${esc(d.name)} on the map"><svg viewBox="0 0 20 20" width="12" height="12" aria-hidden="true"><path d="M10 17s5.5-5 5.5-9.2A5.5 5.5 0 0 0 4.5 7.8C4.5 12 10 17 10 17z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="7.8" r="1.9" fill="currentColor"/></svg>Map</button>`}
       </div>
       <div class="details" id="${id}">
         <div class="details-inner"><div class="details-body">
@@ -502,6 +503,13 @@
     update();
   });
   $("results").addEventListener("click", (e) => {
+    const ml = e.target.closest("[data-showmap]");
+    if (ml) { // "Map" link on a card: switch to the map with this destination selected
+      state.sel = ml.dataset.showmap;
+      setView("map");
+      $("results").scrollIntoView({ block: "start", behavior: "smooth" });
+      return;
+    }
     if (e.target.closest("[data-action=reset]")) {
       state.regions.clear(); state.noSticker = false; state.nonstopOnly = false;
       $("noSticker").checked = false; $("nonstopOnly").checked = false;
@@ -519,17 +527,28 @@
     syncToggleAll();
   });
 
-  // Layout toggle (segmented control)
-  document.querySelectorAll(".seg button").forEach((btn) =>
-    btn.addEventListener("click", () => {
-      state.group = btn.dataset.view === "group";
-      state.map = btn.dataset.view === "map";
-      $("toolbar").classList.toggle("is-map", state.map);
-      syncUrl();
-      document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
-      renderResults();
-    })
-  );
+  // Layout toggle (segmented control) and the floating Map / List pill share one switch.
+  function setView(view) {
+    state.group = view === "group";
+    state.map = view === "map";
+    $("toolbar").classList.toggle("is-map", state.map);
+    document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
+    if (state.map) { try { localStorage.setItem("mapSeen", "1"); } catch (err) {} document.body.classList.add("map-seen"); }
+    paintFab();
+    syncUrl();
+    renderResults();
+    if (state.map && isMobile()) $("results").scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+  document.querySelectorAll(".seg button").forEach((btn) => btn.addEventListener("click", () => setView(btn.dataset.view)));
+  function paintFab() {
+    const f = $("mapFab"); if (!f) return;
+    f.innerHTML = state.map
+      ? `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 5.5h12M4 10h12M4 14.5h12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>Show list`
+      : `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 17s5.5-5 5.5-9.2A5.5 5.5 0 0 0 4.5 7.8C4.5 12 10 17 10 17z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="7.8" r="1.9" fill="currentColor"/></svg>Show on map`;
+  }
+  $("mapFab").addEventListener("click", () => setView(state.map ? (state.group ? "group" : "list") : "map"));
+  try { if (localStorage.getItem("mapSeen")) document.body.classList.add("map-seen"); } catch (err) {}
+  paintFab();
 
   // Sort menu (custom listbox: click, arrow keys, Enter, Esc)
   const SORTS = [

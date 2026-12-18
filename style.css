@@ -483,3 +483,33 @@ button.opt.mb:hover i { background: var(--teal); transform: translateY(-2px); }
   .mapctl button { width: 38px; height: 38px; }
   .maplegend { font-size: .7rem; gap: 9px; padding: 5px 9px; }
 }
+
+
+/* Highlighting the Map view: floating pill + "new" dot */
+.mapfab { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 40; display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border: 0; border-radius: 999px; background: var(--ink); color: var(--bg); font: inherit; font-weight: 600; font-size: .95rem; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,.28), 0 1px 3px rgba(0,0,0,.2); animation: fabIn .5s .6s cubic-bezier(.2,.9,.3,1.2) backwards; transition: transform .15s, box-shadow .15s; }
+.mapfab:hover { transform: translateX(-50%) translateY(-2px); box-shadow: 0 12px 28px rgba(0,0,0,.32); }
+.mapfab:active { transform: translateX(-50%) scale(.97); }
+.mapfab:focus-visible { outline: 3px solid var(--terra); outline-offset: 3px; }
+@keyframes fabIn { from { opacity: 0; transform: translateX(-50%) translateY(24px); } }
+.seg button { position: relative; }
+.newdot { position: absolute; top: 3px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--terra); box-shadow: 0 0 0 0 var(--terra); animation: ping 2s infinite; }
+body.map-seen .newdot { display: none; }
+@keyframes ping { 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+main { padding-bottom: 70px; }
+@media (prefers-reduced-motion: reduce) { .mapfab, .newdot { animation: none; } }
+
+/* Phones: "Expand all" sits beside the count, so the layout / sort row fits (3-way toggle + sort) */
+@media (max-width: 560px) {
+  .tools { display: contents; }
+  .count { order: 1; flex: 1 1 auto; }
+  #toggleAll { order: 2; margin-left: auto; }
+  .seg { order: 3; }
+  .menu { order: 4; margin-left: auto; }
+  .toolbar { row-gap: 8px; }
+}
+
+
+/* "Map" link on each card */
+.tag.maplink { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; border: 1px solid var(--line); background: transparent; color: var(--accent); font: inherit; font-size: .72rem; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s; }
+.tag.maplink:hover { background: var(--sand); border-color: var(--teal); }
+.tag.maplink:focus-visible { outline: 3px solid var(--terra); outline-offset: 2px; }
