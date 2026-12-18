@@ -27,6 +27,13 @@
       <h2><span class="num">2</span> Month of travel</h2>
       <div id="months" class="months" role="radiogroup" aria-label="Month"></div>
     </div>
+    <div class="step search">
+      <label for="q"><h2><span class="num">3</span> Looking for a specific place? <span class="optional">Optional</span></h2></label>
+      <div class="searchbox">
+        <input id="q" type="search" placeholder="Skip this to see all matches, or search e.g. Japan, Santorini, Petra" autocomplete="off">
+        <button id="clearQ" type="button" class="clear" hidden>Clear</button>
+      </div>
+    </div>
     <div class="step options">
       <label class="check"><input type="checkbox" id="noSticker"> Hide countries that need an embassy / VFS sticker visa</label>
       <label class="check"><input type="checkbox" id="nonstopOnly"> Nonstop flights only</label>

@@ -29,7 +29,9 @@
   function card(d, b, inSeason) {
     const cheapInBand = d.min >= b.lo && d.min <= b.hi;
     const visaTag = { free: ["good", "Visa-free / on arrival"], evisa: ["", "Online e-visa"], sticker: ["warn", "Visa in advance"] }[d.visa];
-    const fareTag = cheapInBand
+    const fareTag = d.min > b.hi
+      ? '<span class="tag terra">Above your budget</span>'
+      : cheapInBand
       ? '<span class="tag good">Fares start in your budget</span>'
       : d.max < b.lo
       ? '<span class="tag good">Often below your budget</span>'
@@ -54,7 +56,26 @@
     </article>`;
   }
 
+  const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+  function renderSearch(q) {
+    const b = BUDGETS.find((x) => x.id === state.budget);
+    const terms = norm(q).split(/\s+/).filter(Boolean);
+    const hay = (d) => norm([d.name, d.region, ...d.places].join(" "));
+    const hits = DESTINATIONS.filter((d) => terms.every((t) => hay(d).includes(t))).sort((x, y) => x.min - y.min);
+    const mName = MONTHS_FULL[state.month - 1];
+    $("summary").innerHTML = hits.length
+      ? `<strong>${hits.length}</strong> match${hits.length === 1 ? "" : "es"} for “${esc(q)}”. Tags compare each with your budget (<strong>${b.label}</strong>) and <strong>${mName}</strong>.`
+      : "";
+    $("results").innerHTML = hits.length
+      ? `<div class="grid">${hits.map((d) => card(d, b, d.best.includes(state.month))).join("")}</div>`
+      : `<div class="empty">Nothing matches “${esc(q)}”. This guide covers 49 destinations from Bengaluru. Try a country, a city or a landmark.</div>`;
+  }
+
   function renderResults() {
+    const q = $("q").value.trim();
+    $("clearQ").hidden = !q;
+    if (q) return renderSearch(q);
     const b = BUDGETS.find((x) => x.id === state.budget);
     let pool = DESTINATIONS.filter((d) => fitsBudget(d, b));
     if (state.noSticker) pool = pool.filter((d) => d.visa !== "sticker");
@@ -96,6 +117,8 @@
     if (t.dataset.month) state.month = parseInt(t.dataset.month, 10);
     update();
   });
+  $("q").addEventListener("input", renderResults);
+  $("clearQ").addEventListener("click", () => { $("q").value = ""; renderResults(); $("q").focus(); });
   $("noSticker").addEventListener("change", (e) => { state.noSticker = e.target.checked; renderResults(); });
   $("nonstopOnly").addEventListener("change", (e) => { state.nonstopOnly = e.target.checked; renderResults(); });
 
