@@ -142,8 +142,10 @@
     }
   }
 
-  function setCount(n) {
-    $("count").innerHTML = `${n} destination${n === 1 ? "" : "s"}`;
+  // The results bar carries the headline numbers; the longer sentence goes to screen readers only (#summary).
+  function setCount(html, sr) {
+    $("count").innerHTML = html;
+    $("summary").textContent = sr;
     syncSummaryBar();
   }
 
@@ -160,7 +162,7 @@
     $("summaryBar").setAttribute("aria-expanded", String(!collapsed));
     measureStick();
     if (!scroll) return;
-    if (collapsed) $("summary").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (collapsed) $("results").scrollIntoView({ behavior: "smooth", block: "start" });
     else $("picker").scrollIntoView({ behavior: "smooth", block: "start" });
   }
   // The results bar sticks just under the (sticky) summary bar, so measure how tall that is.
@@ -211,10 +213,10 @@
     const hits = DESTINATIONS.filter((d) => terms.every((t) => hay(d).includes(t))).sort(sorter());
     const mName = MONTHS_FULL[state.month - 1];
     renderRegions(null);
-    setCount(hits.length);
-    $("summary").innerHTML = hits.length
-      ? `<strong>${hits.length}</strong> match${hits.length === 1 ? "" : "es"} for “${esc(q)}” (region filter ignored while searching). Tags compare each with your budget (<strong>${b.label}</strong>) and <strong>${mName}</strong>.`
-      : "";
+    setCount(
+      hits.length ? `<strong>${hits.length}</strong> match${hits.length === 1 ? "" : "es"} <span>for “${esc(q)}”</span>` : "No matches",
+      `${hits.length} match${hits.length === 1 ? "" : "es"} for ${q}. The region filter is ignored while searching; tags compare each with your budget and ${mName}.`
+    );
     $("results").innerHTML = hits.length
       ? gridFor(hits, b, (d) => d.best.includes(state.month))
       : `<div class="empty">Nothing matches “${esc(q)}”. This guide covers 49 destinations from Bengaluru. Try a country, a city or a landmark.</div>`;
@@ -253,23 +255,27 @@
     renderRegions(counts);
     if (state.regions.size) pool = pool.filter((d) => state.regions.has(d.region));
     const byFare = sorter();
-    setCount(pool.length);
     const good = pool.filter((d) => d.best.includes(state.month)).sort(byFare);
     const off = pool.filter((d) => !d.best.includes(state.month)).sort(byFare);
 
-    $("summary").innerHTML = `For a budget of <strong>${b.label}</strong> in <strong>${MONTHS_FULL[state.month - 1]}</strong>: <strong>${good.length}</strong> destination${good.length === 1 ? "" : "s"} in season${off.length ? `, plus ${off.length} more possible outside peak season` : ""}.`;
+    setCount(
+      good.length || off.length
+        ? `<strong>${good.length}</strong> in season${off.length ? ` <span>· ${off.length} off-peak</span>` : ""}`
+        : "No matches",
+      `For a budget of ${b.label} in ${MONTHS_FULL[state.month - 1]}: ${good.length} destination${good.length === 1 ? "" : "s"} in season${off.length ? `, plus ${off.length} more possible outside peak season` : ""}.`
+    );
 
     let html = "";
     if (good.length) {
       html += `<h3 class="group-title">Best fits for ${MONTHS_FULL[state.month - 1]}</h3>
-        <p class="group-sub">In budget and in their best season. Use "Sort by" above to reorder.</p>
+        <p class="group-sub">In budget and in their best season.</p>
         ${gridFor(good, b, () => true)}`;
     } else {
       html += emptyState(b);
     }
     if (off.length) {
       html += `<h3 class="group-title">Possible, but not at their best</h3>
-        <p class="group-sub">These fit your budget, but ${MONTHS_FULL[state.month - 1]} is outside their recommended season (expect heat, rain, cold or crowds).</p>
+        <p class="group-sub">Fit your budget, but ${MONTHS_FULL[state.month - 1]} is outside their best season (heat, rain, cold or crowds).</p>
         ${gridFor(off, b, () => false)}`;
     }
     $("results").innerHTML = html;
