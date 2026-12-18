@@ -1,5 +1,5 @@
 (function () {
-  const state = { budget: "20-30", month: new Date().getMonth() + 1, noSticker: false, nonstopOnly: false, sort: "fare-asc", group: true, regions: new Set(), open: new Set() };
+  const state = { budget: "20-30", month: new Date().getMonth() + 1, noSticker: false, nonstopOnly: false, sort: "fare-asc", group: true, map: false, sel: null, regions: new Set(), open: new Set() };
 
   const $ = (id) => document.getElementById(id);
 
@@ -44,6 +44,8 @@
   const pm = parseInt(params.get("month"), 10);
   if (pm >= 1 && pm <= 12) state.month = pm;
   else if (params.get("month") === "any") state.month = 0; // 0 = "Any month": show the best months instead
+
+  if (params.get("view") === "map") state.map = true;
 
   function renderControls() {
     $("budgets").innerHTML = BUDGETS.map(
@@ -190,6 +192,153 @@
     c.querySelector(".card-head").setAttribute("aria-expanded", String(open));
     open ? state.open.add(c.dataset.name) : state.open.delete(c.dataset.name);
   }
+  // ---------- Map view ----------
+  // Dots for the matching destinations on a world map (MAP comes from map-data.js). It frames itself around the
+  // results, supports +/−/fit buttons and dragging, and tapping a dot shows that destination's card underneath.
+  let mapCtx = null, mapVB = null, mapAnim = 0;
+  const NS = "http://www.w3.org/2000/svg";
+  const clampVB = (v) => {
+    v.w = Math.min(MAP.w, Math.max(110, v.w)); v.h = Math.min(MAP.h, v.h);
+    v.x = Math.min(MAP.w - v.w, Math.max(0, v.x)); v.y = Math.min(MAP.h - v.h, Math.max(0, v.y));
+    return v;
+  };
+  function mapHTML(items, b, inFn) {
+    mapCtx = { items, b, inFn };
+    const dots = items.slice().sort((p, q) => inFn(p) - inFn(q)).map((d) => {
+      const [x, y] = MAP.xy[d.name];
+      return `<g class="dot ${inFn(d) ? "on" : "off"}" data-name="${esc(d.name)}" data-x="${x}" data-y="${y}" transform="translate(${x} ${y})" tabindex="0" role="button" aria-label="${esc(d.name)}, ${inr(d.min)} to ${inr(d.max)}"><circle class="hit" r="12"/><circle class="halo" r="8"/><circle class="pt" r="5"/><title>${esc(d.name)} · ${inr(d.min)}–${inr(d.max)}</title></g>`;
+    }).join("");
+    const legend = state.month
+      ? `<span><i class="lg on"></i>In season</span><span><i class="lg off"></i>Off-peak</span>`
+      : `<span><i class="lg on"></i>Within your budget</span>`;
+    return `<div class="mapwrap">
+      <div class="mapbox" id="mapbox">
+        <svg id="mapsvg" xmlns="${NS}" viewBox="0 0 ${MAP.w} ${MAP.h}" role="group" aria-label="World map of matching destinations">
+          <path class="land" d="${MAP.land}"/>
+          <path id="maparc" class="arc" d=""/>
+          <g id="mapdots">${dots}</g>
+          <g class="home" transform="translate(${MAP.blr[0]} ${MAP.blr[1]})"><circle class="hring" r="9"/><circle class="hpt" r="4"/><text class="hlabel" x="0" y="-12" text-anchor="middle">BLR</text></g>
+        </svg>
+        <div class="mapctl" role="group" aria-label="Map zoom">
+          <button type="button" data-mz="in" aria-label="Zoom in">+</button>
+          <button type="button" data-mz="out" aria-label="Zoom out">−</button>
+          <button type="button" data-mz="fit" aria-label="Fit all results"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="maplegend">${legend}</div>
+      </div>
+      <div id="mapcard" class="mapcard" aria-live="polite"></div>
+    </div>`;
+  }
+  function mapPaint() {
+    const svg = $("mapsvg"); if (!svg || !mapVB) return;
+    svg.setAttribute("viewBox", `${mapVB.x} ${mapVB.y} ${mapVB.w} ${mapVB.h}`);
+    const u = mapVB.w / svg.clientWidth; // viewBox units per screen pixel, so dots keep a steady on-screen size
+    svg.querySelectorAll(".dot").forEach((g) => {
+      const sel = g.classList.contains("sel");
+      g.querySelector(".hit").setAttribute("r", 13 * u);
+      g.querySelector(".halo").setAttribute("r", (sel ? 12 : 8.5) * u);
+      g.querySelector(".pt").setAttribute("r", (sel ? 6.5 : 5) * u);
+    });
+    const hm = svg.querySelector(".home");
+    hm.querySelector(".hring").setAttribute("r", 9 * u); hm.querySelector(".hpt").setAttribute("r", 4 * u);
+    const t = hm.querySelector(".hlabel"); t.setAttribute("y", -12 * u); t.style.fontSize = 11 * u + "px";
+    svg.querySelector(".arc").style.strokeDasharray = `${5 * u} ${5 * u}`;
+  }
+  function mapGo(to, instant) {
+    cancelAnimationFrame(mapAnim);
+    to = clampVB({ ...to });
+    if (instant || !mapVB) { mapVB = to; return mapPaint(); }
+    const from = { ...mapVB }, t0 = performance.now(), dur = 260;
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      mapVB = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, w: from.w + (to.w - from.w) * e, h: from.h + (to.h - from.h) * e };
+      mapPaint();
+      if (k < 1) mapAnim = requestAnimationFrame(step);
+    };
+    mapAnim = requestAnimationFrame(step);
+  }
+  function mapFit(instant) {
+    const svg = $("mapsvg"); if (!svg || !mapCtx) return;
+    const ratio = svg.clientWidth / svg.clientHeight || MAP.w / MAP.h;
+    const pts = mapCtx.items.map((d) => MAP.xy[d.name]).concat([MAP.blr]);
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    let w = Math.max((x1 - x0) * 1.22, 170), h = w / ratio;
+    if ((y1 - y0) * 1.3 > h) { h = (y1 - y0) * 1.3; w = h * ratio; }
+    if (w > MAP.w) { w = MAP.w; h = w / ratio; }
+    mapGo({ x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - h / 2, w, h }, instant);
+  }
+  function mapZoom(f) {
+    const v = mapVB, w = v.w * f, h = v.h * f;
+    mapGo({ x: v.x + (v.w - w) / 2, y: v.y + (v.h - h) / 2, w, h });
+  }
+  function mapSelect(name, recenter) {
+    const svg = $("mapsvg"); if (!svg || !mapCtx) return;
+    const d = mapCtx.items.find((x) => x.name === name);
+    state.sel = d ? name : null;
+    svg.querySelectorAll(".dot").forEach((g) => g.classList.toggle("sel", g.dataset.name === name));
+    const g = d && svg.querySelector(`.dot[data-name="${CSS.escape(name)}"]`);
+    if (g) g.parentNode.appendChild(g); // bring the selected dot to the front
+    const arc = svg.querySelector(".arc");
+    if (!d) {
+      arc.setAttribute("d", "");
+      $("mapcard").innerHTML = `<p class="maphint"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M10 17s5.5-5 5.5-9.2A5.5 5.5 0 0 0 4.5 7.8C4.5 12 10 17 10 17z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="10" cy="7.8" r="1.9" fill="currentColor"/></svg>Tap a dot to see fares, entry rules and top places.</p>`;
+      return mapPaint();
+    }
+    const [x, y] = MAP.xy[name], [bx, by] = MAP.blr;
+    const dist = Math.hypot(x - bx, y - by);
+    arc.setAttribute("d", `M${bx} ${by} Q${(x + bx) / 2} ${(y + by) / 2 - dist * 0.28} ${x} ${y}`);
+    state.open.add(name);
+    $("mapcard").innerHTML = card(d, mapCtx.b, mapCtx.inFn(d));
+    mapPaint();
+    // Only move the map if the dot is near an edge (or off-screen); otherwise leave the view alone.
+    const mx = mapVB.w * 0.14, my = mapVB.h * 0.14;
+    if (recenter && (x < mapVB.x + mx || x > mapVB.x + mapVB.w - mx || y < mapVB.y + my || y > mapVB.y + mapVB.h - my)) mapGo({ ...mapVB, x: x - mapVB.w / 2, y: y - mapVB.h / 2 });
+    if (recenter && isMobile()) setTimeout(() => $("mapcard").scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
+  }
+  function showMap(items, b, inFn) {
+    $("results").innerHTML = items.length
+      ? mapHTML(items, b, inFn)
+      : `<div class="empty"><div class="empty-ico">🧭</div><h4>Nothing to show on the map</h4><p>Try another month or budget, or remove a filter.</p></div>`;
+    if (!items.length) return syncToggleAll();
+    mapFit(true);
+    mapSelect(state.sel && items.some((d) => d.name === state.sel) ? state.sel : null, false);
+    syncToggleAll();
+  }
+  (function initMapEvents() {
+    const res = $("results");
+    let drag = null;
+    res.addEventListener("click", (e) => {
+      const z = e.target.closest("[data-mz]");
+      if (z) return z.dataset.mz === "fit" ? mapFit() : mapZoom(z.dataset.mz === "in" ? 0.55 : 1 / 0.55);
+      const g = e.target.closest(".dot");
+      if (g && !(drag && drag.moved)) return mapSelect(g.dataset.name, true);
+      if (e.target.closest("#mapsvg") && !(drag && drag.moved)) mapSelect(null);
+    });
+    res.addEventListener("keydown", (e) => {
+      const g = e.target.closest && e.target.closest(".dot");
+      if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); mapSelect(g.dataset.name, true); }
+    });
+    res.addEventListener("pointerdown", (e) => {
+      const svg = e.target.closest && e.target.closest("#mapsvg");
+      if (!svg || e.button) return;
+      drag = { x: e.clientX, y: e.clientY, vb: { ...mapVB }, moved: false, id: e.pointerId };
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const svg = $("mapsvg"); if (!svg) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+      drag.moved = true; svg.classList.add("grabbing");
+      const k = drag.vb.w / svg.clientWidth;
+      mapVB = clampVB({ ...drag.vb, x: drag.vb.x - dx * k, y: drag.vb.y - dy * k });
+      mapPaint();
+    });
+    const end = () => { if (!drag) return; const s = $("mapsvg"); if (s) s.classList.remove("grabbing"); setTimeout(() => (drag = null), 0); };
+    window.addEventListener("pointerup", end); window.addEventListener("pointercancel", end);
+    window.addEventListener("resize", () => { if (mapCtx && $("mapsvg")) mapFit(true); });
+  })();
+
   function syncToggleAll() {
     const cards = [...document.querySelectorAll("#results .card")];
     const btn = $("toggleAll");
@@ -229,6 +378,7 @@
       hits.length ? `<strong>${hits.length}</strong> match${hits.length === 1 ? "" : "es"} <span>for “${esc(q)}”</span>` : "No matches",
       `${hits.length} match${hits.length === 1 ? "" : "es"} for ${q}. The region filter is ignored while searching; tags compare each with your budget and ${mName}.`
     );
+    if (state.map) { showMap(hits, b, (d) => !state.month || d.best.includes(state.month)); return; }
     $("results").innerHTML = hits.length
       ? gridFor(hits, b, (d) => !state.month || d.best.includes(state.month))
       : `<div class="empty">Nothing matches “${esc(q)}”. This guide covers 49 destinations from Bengaluru. Try a country, a city or a landmark.</div>`;
@@ -295,6 +445,7 @@
         all.length ? `<strong>${all.length}</strong> destination${all.length === 1 ? "" : "s"}${tm.length ? ` <span>· best ${tm.map((x) => MONTHS[x[1]]).join(", ")}</span>` : ""}` : "No matches",
         `For a budget of ${b.label}, in any month: ${all.length} destination${all.length === 1 ? "" : "s"}. Best months: ${tm.map((x) => MONTHS_FULL[x[1]]).join(", ") || "none"}.`
       );
+      if (state.map) { showMap(all, b, () => true); return; }
       $("results").innerHTML = all.length
         ? bestMonthsPanel(pool, b) + `<h3 class="group-title">All destinations in your budget</h3><p class="group-sub">Each card shows its best months.</p>${gridFor(all, b, () => true)}`
         : `<div class="empty"><div class="empty-ico">🧭</div><h4>No destinations match these filters</h4><p>Try removing a filter or choosing a higher budget.</p></div>`;
@@ -311,6 +462,7 @@
       `For a budget of ${b.label} in ${MONTHS_FULL[state.month - 1]}: ${good.length} destination${good.length === 1 ? "" : "s"} in season${off.length ? `, plus ${off.length} more possible outside peak season` : ""}.`
     );
 
+    if (state.map) { showMap(good.concat(off), b, (d) => good.includes(d)); return; }
     let html = "";
     if (good.length) {
       html += `<h3 class="group-title">Best fits for ${MONTHS_FULL[state.month - 1]}</h3>
@@ -330,6 +482,7 @@
 
   function syncUrl() {
     const p = new URLSearchParams({ budget: state.budget, month: state.month || "any" });
+    if (state.map) p.set("view", "map");
     history.replaceState(null, "", "?" + p.toString());
   }
 
@@ -370,6 +523,9 @@
   document.querySelectorAll(".seg button").forEach((btn) =>
     btn.addEventListener("click", () => {
       state.group = btn.dataset.view === "group";
+      state.map = btn.dataset.view === "map";
+      $("toolbar").classList.toggle("is-map", state.map);
+      syncUrl();
       document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
       renderResults();
     })
@@ -478,6 +634,10 @@
   $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") { $("q").blur(); autoCollapse(150); } });
   $("clearRegions").addEventListener("click", () => { state.regions.clear(); renderResults(); });
 
+  if (state.map) {
+    $("toolbar").classList.add("is-map");
+    document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === "map")));
+  }
   update();
   // A shared link already carries the choices, so on phones go straight to the results.
   if (isMobile() && (params.has("budget") || params.has("month"))) { setFiltersCollapsed(true, false); touched.add("budget"); touched.add("month"); }

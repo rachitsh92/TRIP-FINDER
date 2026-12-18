@@ -442,3 +442,44 @@ button.opt.mb.top em, button.opt.mb.top span { color: var(--accent); font-weight
 button.opt.mb:hover i { background: var(--teal); transform: translateY(-2px); }
 .bm-hint { margin: 10px 0 0; font-size: .78rem; color: var(--muted); }
 @media (max-width: 560px) { .bm { padding: 14px 10px 10px; border-radius: 16px; } .bm-head { padding: 0 4px; } .bm-bars { height: 96px; gap: 2px; } button.opt.mb span { font-size: .56rem; } button.opt.mb em { font-size: .62rem; } .bm-hint { padding: 0 4px; } }
+
+
+/* Map view */
+.seg button svg { vertical-align: -2px; margin-right: 4px; }
+.toolbar.is-map #toggleAll, .toolbar.is-map .menu { display: none; }
+.mapwrap { margin: 6px 0 8px; }
+.mapbox { position: relative; border: 1px solid var(--line); border-radius: 20px; background: var(--card); overflow: hidden; aspect-ratio: 1000 / 440; }
+#mapsvg { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+#mapsvg.grabbing { cursor: grabbing; }
+#mapsvg .land { fill: var(--sand); stroke: var(--line); stroke-width: .6; vector-effect: non-scaling-stroke; }
+#mapsvg .arc { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .8; animation: dash 1.4s linear infinite; }
+@keyframes dash { to { stroke-dashoffset: -30; } }
+#mapsvg .dot { cursor: pointer; outline: none; }
+#mapsvg .dot .hit { fill: transparent; }
+#mapsvg .dot .halo { fill: var(--accent); opacity: 0; transition: opacity .2s; }
+#mapsvg .dot .pt { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; vector-effect: non-scaling-stroke; transition: fill .2s; }
+#mapsvg .dot.off .pt { fill: var(--card); stroke: var(--accent); stroke-width: 1.6; }
+#mapsvg .dot:hover .halo, #mapsvg .dot:focus-visible .halo { opacity: .28; }
+#mapsvg .dot.sel .halo { opacity: .35; }
+#mapsvg .dot.sel .pt { fill: var(--terra); stroke: var(--card); }
+#mapsvg .home .hring { fill: none; stroke: var(--ink); stroke-width: 1.4; vector-effect: non-scaling-stroke; opacity: .55; }
+#mapsvg .home .hpt { fill: var(--ink); }
+#mapsvg .home .hlabel { fill: var(--ink); font-weight: 700; letter-spacing: .08em; paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.mapctl { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.mapctl button { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 1.15rem; line-height: 1; display: grid; place-items: center; cursor: pointer; box-shadow: 0 1px 4px var(--shadow); }
+.mapctl button:hover { border-color: var(--teal); color: var(--accent); }
+.mapctl button:focus-visible { outline: 3px solid var(--terra); outline-offset: 2px; }
+.maplegend { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 12px; padding: 6px 11px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: .74rem; color: var(--muted); box-shadow: 0 1px 4px var(--shadow); }
+.maplegend span { display: inline-flex; align-items: center; gap: 6px; }
+.lg { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--accent); box-sizing: border-box; }
+.lg.on { background: var(--accent); }
+.lg.off { background: var(--card); }
+.mapcard { margin-top: 14px; }
+.mapcard .card { max-width: 560px; }
+.maphint { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 4px; color: var(--muted); font-size: .9rem; }
+@media (max-width: 560px) {
+  .mapbox { aspect-ratio: 1 / 1.02; border-radius: 16px; }
+  .seg button svg { display: none; }
+  .mapctl button { width: 38px; height: 38px; }
+  .maplegend { font-size: .7rem; gap: 9px; padding: 5px 9px; }
+}

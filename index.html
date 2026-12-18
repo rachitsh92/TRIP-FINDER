@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <header class="hero">
@@ -37,9 +37,9 @@
       <svg class="moon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M16.5 12.2A7 7 0 1 1 7.8 3.5a5.6 5.6 0 0 0 8.7 8.7Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
       <span id="themeLabel">Night mode</span>
     </button>
-    <p class="eyebrow">Departing Kempegowda International Airport · BLR</p>
-    <h1>Where can your budget<br>take you from Bengaluru?</h1>
-    <p class="lede">Choose a return-flight budget and the month you want to travel. We'll show where to go, what the flight is like, and what paperwork you need.</p>
+    <p class="eyebrow">Flying from Bengaluru · BLR</p>
+    <h1>Where can your budget<br>take you?</h1>
+    <p class="lede">Pick a budget and a month. See where to fly, how long it takes and what entry needs.</p>
     <ul class="stats" id="stats" aria-label="Guide coverage"></ul>
   </div>
 </header>
@@ -102,6 +102,7 @@
       <div class="seg" role="group" aria-label="Layout">
         <button type="button" data-view="group" aria-pressed="true">By region</button>
         <button type="button" data-view="list" aria-pressed="false">All</button>
+        <button type="button" data-view="map" aria-pressed="false"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M10 17s5.5-5 5.5-9.2A5.5 5.5 0 0 0 4.5 7.8C4.5 12 10 17 10 17z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="7.8" r="1.9" fill="currentColor"/></svg>Map</button>
       </div>
       <div class="menu">
         <button type="button" id="sortBtn" class="sortbtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="sortList">
@@ -122,7 +123,8 @@
   </section>
 </main>
 
-<script src="data.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="data.js?v=14"></script>
+<script src="map-data.js?v=14"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>
