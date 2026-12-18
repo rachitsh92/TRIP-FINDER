@@ -57,7 +57,9 @@
   }
 
   function fitsBudget(d, b) {
-    return d.min <= b.hi && d.max >= b.lo; // fare range overlaps the chosen band
+    // A band is a ceiling: ₹40–50k means "up to ₹50k". Anything whose lowest fare is at or
+    // below the top of the band is shown, including cheaper destinations.
+    return d.min <= b.hi;
   }
   function isNonstop(d) { return /nonstop/i.test(d.stops); }
 
@@ -66,7 +68,7 @@
   const pct = (v) => Math.max(0, Math.min(100, ((v - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)) * 100));
   function priceBar(d, b) {
     const l = pct(d.min), w = Math.max(3, pct(d.max) - l);
-    const bl = pct(b.lo), bw = pct(Math.min(b.hi, SCALE_MAX)) - bl;
+    const bl = 0, bw = pct(Math.min(b.hi, SCALE_MAX)); // shaded zone = everything up to the ceiling
     return `<span class="pbar" aria-hidden="true"><i class="pband" style="left:${bl}%;width:${bw}%"></i><i class="pfare" style="left:${l}%;width:${w}%"></i></span>`;
   }
   function monthStrip(d) {
@@ -82,15 +84,10 @@
   }
 
   function card(d, b, inSeason) {
-    const cheapInBand = d.min >= b.lo && d.min <= b.hi;
     const visaTag = { free: ["good", "Visa-free / on arrival"], evisa: ["", "Online e-visa"], sticker: ["warn", "Visa in advance"] }[d.visa];
-    const fareTag = d.min > b.hi
-      ? '<span class="tag terra" title="Even the lowest fare is above your budget">Above budget</span>'
-      : cheapInBand
-      ? '<span class="tag good" title="Fares start inside your budget band">In budget</span>'
-      : d.max < b.lo
-      ? '<span class="tag good" title="Fares are often below your budget band">Under budget</span>'
-      : '<span class="tag warn" title="Only the upper end of the fare range fits your budget">Upper fares fit</span>';
+    const fareTag = d.max <= b.hi
+      ? '<span class="tag good" title="The whole fare range is within your budget">In budget</span>'
+      : '<span class="tag warn" title="Fares start within your budget, but the upper end goes above it">Lower fares fit</span>';
     const stopShort = /^nonstop\s*\//i.test(d.stops) ? "Nonstop or 1-stop" : isNonstop(d) ? "Nonstop" : "1-stop";
     const open = state.open.has(d.name);
     const id = "cd-" + d.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
