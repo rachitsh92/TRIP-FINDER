@@ -421,3 +421,24 @@ h1 { font-size: clamp(2.1rem, 5.4vw, 3.6rem); }
 .toolbar { margin-top: 16px; }
 .count strong { color: var(--accent); font-size: 1.05rem; }
 .count span { color: var(--muted); font-weight: 500; font-size: .88rem; }
+
+
+/* "Any month" option and the best-months chart */
+.pop .months button.any { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 12px; margin-bottom: 4px; border: 1px dashed var(--line); font-weight: 600; color: var(--accent); }
+.pop .months button.any[aria-checked="true"] { color: #fff; border-style: solid; border-color: transparent; }
+.bm { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px 16px 12px; margin: 4px 0 22px; }
+.bm-head h3 { margin: 0; font-size: 1.02rem; font-weight: 700; }
+.bm-head h3 span { color: var(--muted); font-weight: 500; }
+.bm-head p { margin: 4px 0 0; font-size: .9rem; color: var(--muted); }
+.bm-head p b { color: var(--accent); font-weight: 700; }
+.bm-bars { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; align-items: end; height: 112px; margin-top: 14px; }
+button.opt.mb { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; padding: 0; border: 0; background: transparent; border-radius: 10px; position: relative; cursor: pointer; min-width: 0; }
+button.opt.mb:hover { background: var(--sand); }
+button.opt.mb em { font-style: normal; font-size: .68rem; font-weight: 600; color: var(--muted); }
+button.opt.mb i { display: block; width: 100%; max-width: 26px; border-radius: 6px 6px 3px 3px; background: var(--band); transition: background .2s, transform .2s; }
+button.opt.mb span { font-size: .62rem; letter-spacing: .02em; color: var(--muted); }
+button.opt.mb.top i { background: var(--teal); }
+button.opt.mb.top em, button.opt.mb.top span { color: var(--accent); font-weight: 700; }
+button.opt.mb:hover i { background: var(--teal); transform: translateY(-2px); }
+.bm-hint { margin: 10px 0 0; font-size: .78rem; color: var(--muted); }
+@media (max-width: 560px) { .bm { padding: 14px 10px 10px; border-radius: 16px; } .bm-head { padding: 0 4px; } .bm-bars { height: 96px; gap: 2px; } button.opt.mb span { font-size: .56rem; } button.opt.mb em { font-size: .62rem; } .bm-hint { padding: 0 4px; } }

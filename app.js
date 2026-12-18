@@ -43,16 +43,17 @@
   if (BUDGETS.some((b) => b.id === params.get("budget"))) state.budget = params.get("budget");
   const pm = parseInt(params.get("month"), 10);
   if (pm >= 1 && pm <= 12) state.month = pm;
+  else if (params.get("month") === "any") state.month = 0; // 0 = "Any month": show the best months instead
 
   function renderControls() {
     $("budgets").innerHTML = BUDGETS.map(
       (b) => `<button class="opt" role="radio" aria-checked="${b.id === state.budget}" data-budget="${b.id}">${b.label}</button>`
     ).join("");
-    $("months").innerHTML = MONTHS.map(
-      (m, i) => `<button class="opt" role="radio" aria-checked="${i + 1 === state.month}" data-month="${i + 1}">${m}</button>`
-    ).join("");
+    $("months").innerHTML =
+      `<button class="opt any" role="radio" aria-checked="${state.month === 0}" data-month="0"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M10 2.5l1.9 4.6 4.9.4-3.7 3.2 1.1 4.8L10 12.9l-4.2 2.6 1.1-4.8L3.2 7.5l4.9-.4z" fill="currentColor"/></svg>Not sure? Find the best month</button>` +
+      MONTHS.map((m, i) => `<button class="opt" role="radio" aria-checked="${i + 1 === state.month}" data-month="${i + 1}">${m}</button>`).join("");
     $("budgetVal").textContent = BUDGETS.find((b) => b.id === state.budget).short;
-    $("monthVal").textContent = MONTHS_FULL[state.month - 1];
+    $("monthVal").textContent = state.month ? MONTHS_FULL[state.month - 1] : "Any month";
     $("notes").innerHTML = PRE_TRAVEL_NOTES.map((n) => `<li>${esc(n)}</li>`).join("");
   }
 
@@ -83,6 +84,20 @@
     return m[2] ? `${m[1]}–${m[2]}h` : `${m[1]}h${m[3] ? " " + m[3] + "m" : ""}`;
   }
 
+  // "Apr–Oct", or "Nov–Feb, Jun" for several runs; handles the wrap-around across December.
+  function monthRange(best) {
+    const s = new Set(best);
+    if (s.size === 12) return "Year-round";
+    const runs = [];
+    for (let m = 1; m <= 12; m++) {
+      if (!s.has(m) || s.has(m === 1 ? 12 : m - 1)) continue;
+      let e = m;
+      while (s.has(e === 12 ? 1 : e + 1)) e = e === 12 ? 1 : e + 1;
+      runs.push(e === m ? MONTHS[m - 1] : `${MONTHS[m - 1]}–${MONTHS[e - 1]}`);
+    }
+    return runs.slice(0, 2).join(", ");
+  }
+
   function card(d, b, inSeason) {
     const visaTag = { free: ["good", "Visa-free / on arrival"], evisa: ["", "Online e-visa"], sticker: ["warn", "Visa in advance"] }[d.visa];
     const fareTag = d.max <= b.hi
@@ -107,7 +122,7 @@
       </button>
       <div class="tags">
         ${fareTag}
-        ${inSeason ? '<span class="tag good">In season</span>' : '<span class="tag terra">Off-peak month</span>'}
+        ${!state.month ? `<span class="tag good">Best: ${monthRange(d.best)}</span>` : inSeason ? '<span class="tag good">In season</span>' : '<span class="tag terra">Off-peak month</span>'}
         <span class="tag ${isNonstop(d) ? "good" : ""}">${stopShort}${timeShort(d) ? " · " + timeShort(d) : ""}</span>
       </div>
       <div class="details" id="${id}">
@@ -116,7 +131,7 @@
             <dt>Flight time</dt><dd>${esc(d.time)}</dd>
             <dt>Flights</dt><dd>${esc(d.stops)}</dd>
             <dt>Entry</dt><dd><span class="tag ${visaTag[0]}">${visaTag[1]}</span> ${esc(d.entry)}</dd>
-            <dt>Best months</dt><dd>${monthStrip(d)}<span class="sdesc">${esc(d.seasonText)}</span><span class="legend">Highlighted = best months · ringed = your month</span></dd>
+            <dt>Best months</dt><dd>${monthStrip(d)}<span class="sdesc">${esc(d.seasonText)}</span><span class="legend">${state.month ? "Highlighted = best months · ringed = your month" : "Highlighted = best months"}</span></dd>
           </dl>
           ${d.note ? `<div class="note">${esc(d.note)}</div>` : ""}
           <div class="places"><b>Top places:</b> ${d.places.map(esc).join(" · ")}</div>
@@ -149,7 +164,7 @@
   // Phones: after choosing, the filter panel folds into a one-line summary so results get the screen.
   function syncSummaryBar() {
     const q = $("q").value.trim();
-    const parts = [BUDGETS.find((x) => x.id === state.budget).short, MONTHS[state.month - 1], $("regionVal").textContent];
+    const parts = [BUDGETS.find((x) => x.id === state.budget).short, state.month ? MONTHS[state.month - 1] : "Any month", $("regionVal").textContent];
     if (q) parts.push(`“${q}”`);
     $("sbText").textContent = parts.join(" · ");
   }
@@ -208,14 +223,14 @@
     const terms = norm(q).split(/\s+/).filter(Boolean);
     const hay = (d) => norm([d.name, d.region, ...d.places].join(" "));
     const hits = DESTINATIONS.filter((d) => terms.every((t) => hay(d).includes(t))).sort(sorter());
-    const mName = MONTHS_FULL[state.month - 1];
+    const mName = state.month ? MONTHS_FULL[state.month - 1] : "any month";
     renderRegions(null);
     setCount(
       hits.length ? `<strong>${hits.length}</strong> match${hits.length === 1 ? "" : "es"} <span>for “${esc(q)}”</span>` : "No matches",
       `${hits.length} match${hits.length === 1 ? "" : "es"} for ${q}. The region filter is ignored while searching; tags compare each with your budget and ${mName}.`
     );
     $("results").innerHTML = hits.length
-      ? gridFor(hits, b, (d) => d.best.includes(state.month))
+      ? gridFor(hits, b, (d) => !state.month || d.best.includes(state.month))
       : `<div class="empty">Nothing matches “${esc(q)}”. This guide covers 49 destinations from Bengaluru. Try a country, a city or a landmark.</div>`;
     syncToggleAll();
   }
@@ -238,6 +253,26 @@
     </div>`;
   }
 
+  // "Any month": rank the 12 months by how many destinations are in season, so the visitor can pick one.
+  function bestMonthsPanel(pool, b) {
+    const counts = MONTHS.map((n, i) => pool.filter((d) => d.best.includes(i + 1)).length);
+    const max = Math.max(...counts, 1);
+    const top = counts.map((c, i) => [c, i]).sort((x, y) => y[0] - x[0] || x[1] - y[1]).slice(0, 3).filter((x) => x[0] > 0);
+    const topSet = new Set(top.map((x) => x[1]));
+    const cap = b.hi === Infinity ? "any budget" : "up to " + inr(b.hi);
+    return `<section class="bm" aria-label="Best months for your budget">
+      <div class="bm-head">
+        <h3>Best months <span>for ${cap}</span></h3>
+        <p>${top.length ? "Top picks: " + top.map(([c, i]) => `<b>${MONTHS_FULL[i]}</b> (${c})`).join(" · ") : "No matches with these filters."}</p>
+      </div>
+      <div class="bm-bars" role="group" aria-label="Pick a month to see what is in season">
+        ${counts.map((c, i) => `<button type="button" class="opt mb ${topSet.has(i) ? "top" : ""}" data-month="${i + 1}" title="${MONTHS_FULL[i]}: ${c} in season" aria-label="${MONTHS_FULL[i]}: ${c} destinations in season">
+          <em>${c}</em><i style="height:${Math.max(6, Math.round((c / max) * 100))}%"></i><span>${MONTHS[i]}</span></button>`).join("")}
+      </div>
+      <p class="bm-hint">Numbers show destinations in season within your budget. Tap a month to see them.</p>
+    </section>`;
+  }
+
   function renderResults() {
     const q = $("q").value.trim();
     $("clearQ").hidden = !q;
@@ -252,6 +287,20 @@
     renderRegions(counts);
     if (state.regions.size) pool = pool.filter((d) => state.regions.has(d.region));
     const byFare = sorter();
+    if (!state.month) {
+      const all = pool.slice().sort(byFare);
+      const bs = MONTHS.map((n, i) => pool.filter((d) => d.best.includes(i + 1)).length);
+      const tm = bs.map((c, i) => [c, i]).sort((x, y) => y[0] - x[0] || x[1] - y[1]).slice(0, 2).filter((x) => x[0] > 0);
+      setCount(
+        all.length ? `<strong>${all.length}</strong> destination${all.length === 1 ? "" : "s"}${tm.length ? ` <span>· best ${tm.map((x) => MONTHS[x[1]]).join(", ")}</span>` : ""}` : "No matches",
+        `For a budget of ${b.label}, in any month: ${all.length} destination${all.length === 1 ? "" : "s"}. Best months: ${tm.map((x) => MONTHS_FULL[x[1]]).join(", ") || "none"}.`
+      );
+      $("results").innerHTML = all.length
+        ? bestMonthsPanel(pool, b) + `<h3 class="group-title">All destinations in your budget</h3><p class="group-sub">Each card shows its best months.</p>${gridFor(all, b, () => true)}`
+        : `<div class="empty"><div class="empty-ico">🧭</div><h4>No destinations match these filters</h4><p>Try removing a filter or choosing a higher budget.</p></div>`;
+      syncToggleAll();
+      return;
+    }
     const good = pool.filter((d) => d.best.includes(state.month)).sort(byFare);
     const off = pool.filter((d) => !d.best.includes(state.month)).sort(byFare);
 
@@ -280,7 +329,7 @@
   }
 
   function syncUrl() {
-    const p = new URLSearchParams({ budget: state.budget, month: state.month });
+    const p = new URLSearchParams({ budget: state.budget, month: state.month || "any" });
     history.replaceState(null, "", "?" + p.toString());
   }
 
