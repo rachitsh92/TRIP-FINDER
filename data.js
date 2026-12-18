@@ -79,10 +79,10 @@ const DESTINATIONS = [
 ];
 
 const BUDGETS = [
-  { id: "20-30", label: "₹20,000 – ₹30,000", lo: 20000, hi: 30000 },
-  { id: "30-40", label: "₹30,000 – ₹40,000", lo: 30000, hi: 40000 },
-  { id: "40-50", label: "₹40,000 – ₹50,000", lo: 40000, hi: 50000 },
-  { id: "50+", label: "₹50,000 and above", lo: 50000, hi: Infinity },
+  { id: "20-30", label: "₹20,000 – ₹30,000", short: "₹20k – 30k", lo: 20000, hi: 30000 },
+  { id: "30-40", label: "₹30,000 – ₹40,000", short: "₹30k – 40k", lo: 30000, hi: 40000 },
+  { id: "40-50", label: "₹40,000 – ₹50,000", short: "₹40k – 50k", lo: 40000, hi: 50000 },
+  { id: "50+", label: "₹50,000 and above", short: "₹50k and above", lo: 50000, hi: Infinity },
 ];
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -94,3 +94,28 @@ const PRE_TRAVEL_NOTES = [
   "Even visa-free countries need online declarations 24–72 hours before flying: TDAC (Thailand), IMUGA (Maldives), MDAC (Malaysia), eTravel (Philippines), PAR (Hong Kong), Travel Authorisation (Seychelles).",
   "A valid US, UK or Schengen visa unlocks cheaper or faster entry elsewhere: visa-free Georgia, e-Visa for Turkey and Oman, VOA for UAE, Saudi Arabia and Egypt.",
 ];
+
+// Traveller-friendly regions used for the region filter and for grouping results.
+const REGIONS = [
+  "South Asia & Islands",
+  "Southeast & East Asia",
+  "Middle East & North Africa",
+  "Central Asia & Caucasus",
+  "Europe & UK",
+  "Africa & Indian Ocean",
+  "Oceania",
+  "Americas",
+];
+const REGION_OF = {
+  "South Asia & Islands": ["Sri Lanka", "Maldives (Malé)", "Nepal", "Bhutan (Paro)"],
+  "Southeast & East Asia": ["Thailand", "Malaysia", "Singapore", "Vietnam", "Bali (Indonesia)", "Cambodia (Siem Reap)", "Hong Kong & Macau", "Philippines (Manila / Cebu)", "Japan (Tokyo)", "South Korea (Seoul)"],
+  "Middle East & North Africa": ["Oman (Muscat)", "Qatar (Doha)", "Dubai / Abu Dhabi (UAE)", "Saudi Arabia (Riyadh / Jeddah)", "Jordan (Amman)", "Egypt (Cairo)"],
+  "Central Asia & Caucasus": ["Georgia (Tbilisi)", "Kazakhstan (Almaty)", "Uzbekistan (Tashkent)", "Azerbaijan (Baku)", "Turkey (Istanbul)", "Russia (Moscow)"],
+  "Africa & Indian Ocean": ["Mauritius", "Seychelles (Mahé)", "Kenya (Nairobi)", "South Africa (Cape Town / Johannesburg)"],
+  "Oceania": ["Australia (Sydney / Melbourne)", "New Zealand (Auckland / Queenstown)"],
+  "Americas": ["United States (New York / San Francisco)", "Canada (Toronto / Vancouver)"],
+};
+DESTINATIONS.forEach((d) => {
+  const r = Object.keys(REGION_OF).find((k) => REGION_OF[k].includes(d.name));
+  d.region = r || "Europe & UK"; // every European entry is listed under "Europe & UK" already
+});

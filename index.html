@@ -6,11 +6,25 @@
 <title>Where can I fly from Bengaluru? Budget &amp; month trip finder</title>
 <meta name="claude:search" content="A trip-finder web page for international travel from Bengaluru. Pick a return-flight budget band and a travel month, and it lists matching destinations as cards with fares, flight times, visa rules and top places. Warm cream and teal design with budget pills and a month grid. Also known as a travel destination picker or holiday planner.">
 <meta name="description" content="Pick your return-flight budget and travel month. See international destinations from Bengaluru (BLR) that fit.">
+<script>
+  // Apply the saved (or system) theme before first paint to avoid a flash.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("theme"); } catch (e) {}
+    if (t !== "dark" && t !== "light") t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="hero">
   <div class="wrap">
+    <button type="button" id="themeBtn" class="theme-toggle" aria-label="Switch to night mode">
+      <svg class="sun" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2v2.2M10 15.8V18M2 10h2.2M15.8 10H18M4.3 4.3l1.6 1.6M14.1 14.1l1.6 1.6M15.7 4.3l-1.6 1.6M5.9 14.1l-1.6 1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <svg class="moon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M16.5 12.2A7 7 0 1 1 7.8 3.5a5.6 5.6 0 0 0 8.7 8.7Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      <span id="themeLabel">Night mode</span>
+    </button>
     <p class="eyebrow">Departing Kempegowda International Airport · BLR</p>
     <h1>Where can your budget<br>take you from Bengaluru?</h1>
     <p class="lede">Choose a return-flight budget and the month you want to travel. We'll show where to go, what the flight is like, and what paperwork you need.</p>
@@ -19,28 +33,64 @@
 
 <main class="wrap">
   <section class="picker" aria-label="Trip filters">
-    <div class="step">
-      <h2><span class="num">1</span> Return flight budget <small>(per person)</small></h2>
-      <div id="budgets" class="pills" role="radiogroup" aria-label="Budget"></div>
-    </div>
-    <div class="step">
-      <h2><span class="num">2</span> Month of travel</h2>
-      <div id="months" class="months" role="radiogroup" aria-label="Month"></div>
-    </div>
-    <div class="step search">
-      <label for="q"><h2><span class="num">3</span> Looking for a specific place? <span class="optional">Optional</span></h2></label>
-      <div class="searchbox">
-        <input id="q" type="search" placeholder="Skip this to see all matches, or search e.g. Japan, Santorini, Petra" autocomplete="off">
-        <button id="clearQ" type="button" class="clear" hidden>Clear</button>
+    <div class="bar">
+      <div class="field">
+        <button type="button" class="fbtn" aria-haspopup="true" aria-expanded="false" aria-controls="pBudget">
+          <span class="flabel">Budget</span><span class="fval" id="budgetVal"></span>
+        </button>
+        <div class="pop" id="pBudget" hidden>
+          <div id="budgets" class="list" role="radiogroup" aria-label="Budget"></div>
+        </div>
       </div>
+      <div class="field">
+        <button type="button" class="fbtn" aria-haspopup="true" aria-expanded="false" aria-controls="pMonth">
+          <span class="flabel">Month</span><span class="fval" id="monthVal"></span>
+        </button>
+        <div class="pop pop-wide" id="pMonth" hidden>
+          <div id="months" class="months" role="radiogroup" aria-label="Month"></div>
+        </div>
+      </div>
+      <div class="field">
+        <button type="button" class="fbtn" aria-haspopup="true" aria-expanded="false" aria-controls="pRegion">
+          <span class="flabel">Region</span><span class="fval" id="regionVal">All regions</span>
+        </button>
+        <div class="pop pop-wide" id="pRegion" hidden>
+          <div id="regions" class="pills" aria-label="Region"></div>
+          <button type="button" id="clearRegions" class="linkbtn">Clear selection</button>
+        </div>
+      </div>
+      <label class="field search" for="q">
+        <span class="flabel">Search</span>
+        <span class="sbox">
+          <input id="q" type="search" placeholder="Country, city or landmark" autocomplete="off">
+          <button id="clearQ" type="button" class="xbtn" aria-label="Clear search" hidden>✕</button>
+        </span>
+      </label>
     </div>
-    <div class="step options">
-      <label class="check"><input type="checkbox" id="noSticker"> Hide countries that need an embassy / VFS sticker visa</label>
-      <label class="check"><input type="checkbox" id="nonstopOnly"> Nonstop flights only</label>
+    <div class="toggles">
+      <label class="switch"><input type="checkbox" id="noSticker"><span class="track"></span>No sticker-visa countries</label>
+      <label class="switch"><input type="checkbox" id="nonstopOnly"><span class="track"></span>Nonstop only</label>
     </div>
   </section>
 
   <section id="summary" class="summary" aria-live="polite"></section>
+  <div class="toolbar" id="toolbar">
+    <div class="count" id="count" aria-live="polite"></div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Layout">
+        <button type="button" data-view="group" aria-pressed="true">By region</button>
+        <button type="button" data-view="list" aria-pressed="false">All</button>
+      </div>
+      <div class="menu">
+        <button type="button" id="sortBtn" class="sortbtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="sortList">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M6 3v13m0 0-3-3m3 3 3-3M14 17V4m0 0-3 3m3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="muted">Sort</span> <b id="sortLabel">Lowest fare</b>
+          <svg class="chev" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="m5 8 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <ul id="sortList" class="menu-list" role="listbox" aria-label="Sort by" tabindex="-1" hidden></ul>
+      </div>
+    </div>
+  </div>
   <section id="results"></section>
 
   <section class="notes">
