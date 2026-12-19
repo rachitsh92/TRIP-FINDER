@@ -23,3 +23,17 @@ Budget bands are in the `BUDGETS` array.
 A destination appears for a budget band when its fare range overlaps that band. It counts as "in season" when the chosen month is in its `best` list.
 
 Selections are saved in the URL (`?budget=30-40&month=5`), so a result can be shared as a link.
+
+## Map view
+
+The "Map" toggle plots the matching destinations on a world map. `map-data.js` holds the land outline and each destination's position (Natural Earth 110m, public domain, Natural Earth projection). If you add a destination to `data.js`, add its name and `[x, y]` to `MAP.xy` in `map-data.js` so it appears on the map.
+
+## Bundling the place photos (one time)
+
+Tapping a dot on the map shows a "Top places" photo slider. By default the browser looks photos up on Wikipedia live, which some networks or previews block. To keep the photos in your own repo instead:
+
+1. Open a terminal in this folder and run `node fetch-photos.mjs` (Node 18+) or `python3 fetch_photos.py` (Python 3.8+, no packages).
+2. It saves a picture for every place into `photos/` and writes `photos-data.js`. Each tile links to the place's Wikipedia article.
+3. Commit the `photos` folder and `photos-data.js`.
+
+If a tile has the wrong picture, add `"Place name": "Exact Wikipedia article title"` to `photo-overrides.json` and run the script again (it only downloads what is missing). Photos come from Wikipedia and Wikimedia Commons under their own licences (the linked article pages list them), and, if you use the optional stock-photo modes (`PIXABAY_KEY=... python3 fetch_photos.py`, or `PEXELS_KEY=...`), from Pixabay or Pexels contributors, who are credited when you hover a tile.

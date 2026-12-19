@@ -273,6 +273,55 @@
     const v = mapVB, w = v.w * f, h = v.h * f;
     mapGo({ x: v.x + (v.w - w) / 2, y: v.y + (v.h - h) / 2, w, h });
   }
+  // ---------- Place photos (top attractions slider) ----------
+  // Photos are looked up in the visitor's browser from Wikipedia (free, no key). Until a photo arrives, or if it
+  // can't be loaded, each tile shows a coloured placeholder with the place name, so the slider always looks right.
+  const placeQuery = (p) => p.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
+  const hue = (s) => 160 + ([...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7) % 80);
+  const photoCache = new Map();
+  async function fetchPlacePhoto(place, d) {
+    if (photoCache.has(place)) return photoCache.get(place);
+    try { const raw = sessionStorage.getItem("pp:" + place); if (raw) { const v = JSON.parse(raw); photoCache.set(place, v); return v; } } catch (err) {}
+    const country = d.name.replace(/\s*\(.*?\)/g, "");
+    let q = placeQuery(place);
+    if (q.split(" ").length <= 2 && !/[\/&]/.test(country)) q += " " + country; // "Penang" -> "Penang Malaysia"
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 7000);
+    try {
+      const url = "https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=4&gsrsearch=" + encodeURIComponent(q) +
+        "&prop=pageimages|info&piprop=thumbnail&pithumbsize=520&pilimit=4&inprop=url";
+      const j = await (await fetch(url, { signal: ctl.signal })).json();
+      const hit = Object.values((j.query && j.query.pages) || {}).sort((x, y) => x.index - y.index).find((x) => x.thumbnail);
+      if (!hit) return null;
+      const v = { src: hit.thumbnail.source, url: hit.fullurl, title: hit.title };
+      photoCache.set(place, v);
+      try { sessionStorage.setItem("pp:" + place, JSON.stringify(v)); } catch (err) {}
+      return v;
+    } catch (err) { return null; } finally { clearTimeout(timer); }
+  }
+  function galleryHTML(d) {
+    return `<section class="gal" aria-label="Top places in ${esc(d.name)}">
+      <div class="gal-head"><h4>Top places</h4><div class="gal-nav"><button type="button" data-gal="-1" aria-label="Previous places">‹</button><button type="button" data-gal="1" aria-label="Next places">›</button></div></div>
+      <div class="gal-track" tabindex="0">${d.places.map((p) => `<a class="ptile loading" data-place="${esc(p)}" style="--h:${hue(p)}" target="_blank" rel="noopener noreferrer" href="https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(placeQuery(p))}"><span class="pt-name">${esc(p)}</span></a>`).join("")}</div>
+      <p class="gal-credit">Photos from Wikipedia · tap a place to read more</p>
+    </section>`;
+  }
+  function loadGallery(d) {
+    document.querySelectorAll("#mapcard .ptile").forEach((tile) => {
+      const place = tile.dataset.place;
+      const local = typeof PLACE_PHOTOS !== "undefined" && PLACE_PHOTOS[place]; // bundled photo (see fetch-photos.mjs)
+      (local ? Promise.resolve({ src: local.file, url: local.url }) : fetchPlacePhoto(place, d)).then((v) => {
+        tile.classList.remove("loading");
+        if (!v || !tile.isConnected) return;
+        tile.href = v.url;
+        if (local && local.credit) tile.title = local.credit;
+        const img = new Image();
+        img.alt = place; img.decoding = "async";
+        img.onload = () => { tile.prepend(img); requestAnimationFrame(() => tile.classList.add("ready")); };
+        img.src = v.src;
+      });
+    });
+  }
+
   function mapSelect(name, recenter) {
     const svg = $("mapsvg"); if (!svg || !mapCtx) return;
     const d = mapCtx.items.find((x) => x.name === name);
@@ -290,7 +339,8 @@
     const dist = Math.hypot(x - bx, y - by);
     arc.setAttribute("d", `M${bx} ${by} Q${(x + bx) / 2} ${(y + by) / 2 - dist * 0.28} ${x} ${y}`);
     state.open.add(name);
-    $("mapcard").innerHTML = card(d, mapCtx.b, mapCtx.inFn(d));
+    $("mapcard").innerHTML = galleryHTML(d) + card(d, mapCtx.b, mapCtx.inFn(d));
+    loadGallery(d);
     mapPaint();
     // Only move the map if the dot is near an edge (or off-screen); otherwise leave the view alone.
     const mx = mapVB.w * 0.14, my = mapVB.h * 0.14;
@@ -310,6 +360,8 @@
     const res = $("results");
     let drag = null;
     res.addEventListener("click", (e) => {
+      const gb = e.target.closest("[data-gal]");
+      if (gb) { const tr = gb.closest(".gal").querySelector(".gal-track"); return tr.scrollBy({ left: tr.clientWidth * 0.8 * +gb.dataset.gal, behavior: "smooth" }); }
       const z = e.target.closest("[data-mz]");
       if (z) return z.dataset.mz === "fit" ? mapFit() : mapZoom(z.dataset.mz === "in" ? 0.55 : 1 / 0.55);
       const g = e.target.closest(".dot");

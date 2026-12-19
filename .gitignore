@@ -1,0 +1,24 @@
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+
+# Python / Node leftovers from running the photo scripts
+__pycache__/
+*.pyc
+node_modules/
+
+# Secrets: never commit API keys
+.env
+*.key
+
+# Zips and backups you download or make while updating
+*.zip
+*.bak
+*.orig
+*.diff
+*.patch
